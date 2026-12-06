@@ -1,0 +1,23 @@
+<clickhouse>
+    <users>
+        <report_job>
+            <password from_env="REPORT_ETL_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT CREATE TABLE, DROP TABLE, SELECT, INSERT, ALTER ON reports.*</query>
+                <query>GRANT POSTGRES ON *.*</query>
+                <query>GRANT NAMED COLLECTION ON crm</query>
+                <query>GRANT NAMED COLLECTION ON telemetry</query>
+            </grants>
+        </report_job>
+        <report_reader>
+            <password from_env="REPORT_READER_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <grants><query>GRANT SELECT ON reports.daily_usage</query></grants>
+        </report_reader>
+    </users>
+</clickhouse>

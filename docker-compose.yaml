@@ -1,4 +1,5 @@
-version: '3.8'
+include:
+  - reports-compose.yaml
 
 services:
   keycloak_db:
@@ -33,10 +34,26 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        REACT_APP_API_URL: http://localhost:8000
+        REACT_APP_KEYCLOAK_URL: http://localhost:8080
+        REACT_APP_KEYCLOAK_REALM: reports-realm
+        REACT_APP_KEYCLOAK_CLIENT_ID: reports-frontend
     ports:
       - "3000:3000"
+
+  reports-api:
+    build: ./backend
+    ports:
+      - "8000:8000"
     environment:
-      REACT_APP_API_URL: http://localhost:8000
-      REACT_APP_KEYCLOAK_URL: http://localhost:8080
-      REACT_APP_KEYCLOAK_REALM: reports-realm
-      REACT_APP_KEYCLOAK_CLIENT_ID: reports-frontend
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/reports-realm
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/reports-realm/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: reports-api
+      FRONTEND_ORIGIN: http://localhost:3000
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: report_reader
+      CLICKHOUSE_PASSWORD: ${REPORT_READER_PASSWORD:-bionic_reader_local}
+    depends_on:
+      clickhouse:
+        condition: service_healthy

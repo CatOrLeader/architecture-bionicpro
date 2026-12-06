@@ -1,0 +1,14 @@
+<clickhouse>
+    <named_collections>
+        <crm>
+            <host>report-sources</host><port>5432</port>
+            <database>crm</database><table>device_assignments</table>
+            <user>reports_source</user><password>bionic_source_local</password>
+        </crm>
+        <telemetry>
+            <host>report-sources</host><port>5432</port>
+            <database>telemetry</database><table>movements</table>
+            <user>reports_source</user><password>bionic_source_local</password>
+        </telemetry>
+    </named_collections>
+</clickhouse>

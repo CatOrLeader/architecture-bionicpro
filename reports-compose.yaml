@@ -1,0 +1,58 @@
+services:
+  report-sources:
+    image: postgres:14
+    environment:
+      POSTGRES_PASSWORD: bionic_sources_local
+      TZ: UTC
+    volumes:
+      - report-sources-data:/var/lib/postgresql/data
+      - ./airflow/init/sources.sql:/docker-entrypoint-initdb.d/10-sources.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "telemetry"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_DB: reports
+      CLICKHOUSE_USER: report_admin
+      CLICKHOUSE_PASSWORD: ${REPORT_ADMIN_PASSWORD:-bionic_admin_local}
+      REPORT_ETL_PASSWORD: ${REPORT_ETL_PASSWORD:-bionic_etl_local}
+      REPORT_READER_PASSWORD: ${REPORT_READER_PASSWORD:-bionic_reader_local}
+      TZ: UTC
+    volumes:
+      - report-mart:/var/lib/clickhouse
+      - ./airflow/init/collections.xml:/etc/clickhouse-server/config.d/sources.xml:ro
+      - ./airflow/init/users.xml:/etc/clickhouse-server/users.d/reports.xml:ro
+      - ./airflow/init/mart.sql:/docker-entrypoint-initdb.d/10-mart.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user report_admin --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1 FROM reports.daily_usage LIMIT 0'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  airflow:
+    image: apache/airflow:2.10.5-python3.11
+    command: scheduler
+    environment:
+      _AIRFLOW_DB_MIGRATE: "true"
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "2"
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://scheduler:bionic_scheduler_local@report-sources/airflow_meta
+      REPORT_ETL_PASSWORD: ${REPORT_ETL_PASSWORD:-bionic_etl_local}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+    depends_on:
+      report-sources:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+
+volumes:
+  report-sources-data:
+  report-mart:
